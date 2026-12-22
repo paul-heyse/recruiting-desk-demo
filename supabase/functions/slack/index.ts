@@ -31,17 +31,50 @@ async function bookInterview(command: string): Promise<Response> {
   return reply('Interview booked for Maya Torres. The prep guide will be here in about a minute.')
 }
 
+const dollars = (cents: number) => (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: cents % 100 ? 2 : 0 })
+
+/** Stands in for the bank. The database decides what the money is for. */
+async function deposit(text: string, command: string): Promise<Response> {
+  const [, amount, payer] = text.match(/^deposit \$?([\d,]+(?:\.\d{2})?)(?: from (.{1,60}))?$/i) ?? []
+  const cents = Math.round(Number(amount?.replace(/,/g, '')) * 100)
+  if (!(cents > 0 && cents < 1e9)) return reply('Try /desk deposit 7800, or /desk deposit 7800 from Pinecourt')
+  const { data, error } = await db.rpc('record_deposit', { p_id: command, p_payer: payer?.trim() ?? 'Quillmark', p_amount_cents: cents })
+  return reply(error ? `That did not work: ${error.message}` : data)
+}
+
+/** Everything still open, and who owes the next step. */
+async function status(): Promise<Response> {
+  const [tasks, installments, activity] = await Promise.all([
+    db.from('tasks').select('title, owner, due').eq('status', 'open').order('due', { nullsFirst: true }).order('title').limit(20),
+    db.from('installments').select('number, amount_cents, due, deposit_id').order('number'),
+    db.from('activity').select('what').order('id', { ascending: false }).limit(5),
+  ])
+  const problem = tasks.error ?? installments.error ?? activity.error
+  if (problem) return reply(`That did not work: ${problem.message}`)
+  const part = (title: string, lines: string[]) => [`*${title}*`, ...(lines.length ? lines : ['Nothing']), ''].join('\n')
+  const mine = (owner: string) => tasks.data!.filter((t) => t.owner === owner).map((t) => `• ${t.title}${t.due ? `, due ${t.due}` : ''}`)
+  return reply([
+    part('Waiting for a person', mine('person')),
+    part('The desk is watching', mine('claude')),
+    part('Payments', installments.data!.map((i) => `• ${i.number}: ${dollars(i.amount_cents)}, ${i.deposit_id ? 'paid' : `due ${i.due}`}`)),
+    part('Latest', activity.data!.map((a) => `• ${a.what}`)),
+  ].join('\n'))
+}
+
 async function run(text: string, command: string): Promise<Response> {
   if (text === 'interview') return bookInterview(command)
   if (text === 'find') return reply(await start('find-people', { runKey: command }, `find-${command}`) ?? 'Searching 300 invented people for the Tallowbrook job. Results will be here in about a minute.')
   if (text === 'match') return reply(await start('match-openings', { runKey: command, personId: 'maya' }, `match-${command}`) ?? 'Checking 40 openings for Maya Torres. Results will be here in about a minute.')
   if (text === 'submit') return reply(await start('submit-candidate', { runKey: command }, `submit-${command}`) ?? 'Writing up Maya Torres for Tallowbrook. The draft will be here in about a minute.')
   if (text === 'no') return reply(await start('after-no', { runKey: command }, `no-${command}`) ?? 'Tallowbrook has passed on Maya Torres. The replies will be here in about a minute.')
+  if (text === 'hire') return reply(await start('record-hire', { runKey: command }, `hire-${command}`) ?? 'Quillmark has hired Maya Torres. The fee and payment dates will be here in about a minute.')
+  if (/^deposit\b/i.test(text)) return deposit(text, command)
+  if (text === 'status') return status()
   if (text === 'reset') {
     const { error } = await db.rpc('reset_demo')
     return reply(error ? `That did not work: ${error.message}` : 'The demo is back to its starting point. Older buttons in this channel no longer do anything.')
   }
-  return reply('Try /desk find, match, submit, interview, no or reset')
+  return reply('Try /desk find, match, submit, interview, no, hire, deposit 7800, status or reset')
 }
 
 interface Click { user: { id: string; username?: string }; actions: { action_id: string; value: string }[]; response_url: string }

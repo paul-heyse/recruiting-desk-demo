@@ -7,6 +7,7 @@ import { checkPicks, type Pick } from '../src/live/find'
 import { pool } from '../src/world/profiles'
 import { checkAfterNo } from '../src/live/after-no'
 import { checkSubmission, wrongFigures, type Submission } from '../src/live/submit'
+import { checkHire, invoiceText, type Hire } from '../src/live/hire'
 import { approvalBlocks } from '../src/live/slack'
 
 const guide: Guide = { cares: [{ point: 'Finding deals', quoteId: 'i2' }], questions: ['Why?'], ask: ['What next?'], emailSubject: 'Wednesday', emailBody: 'Hi Maya' }
@@ -79,4 +80,23 @@ test('a lesson comes from what the client wrote, and personal remarks stay out o
   expect(checkAfterNo({ ...answer, toClient: { subject: '', body: 'b' } }, reply)).toHaveLength(1)
   expect(checkAfterNo({ ...answer, toCandidate: { subject: 's', body: 'They found you a bit intense.' } }, reply)).toHaveLength(1)
   expect(checkAfterNo({ ...answer, held: [{ phrase: 'rude', why: 'x' }] }, reply)).toHaveLength(1)
+})
+
+test('every hiring term must be in the part it cites, and code works out the money', () => {
+  const agreement = [
+    { id: 'a1', body: 'Quillmark will employ Maya Torres from March 1, 2027.' }, { id: 'a2', body: 'Her base salary is $130,000 a year.' },
+    { id: 'a3', body: 'At target she will earn $260,000 a year.' }, { id: 'a4', body: 'The fee is 18 percent of base salary.' },
+    { id: 'a5', body: 'Paid 30, 60 and 90 days after her first day.' },
+  ]
+  const hire: Hire = {
+    payer: { value: 'Quillmark', quoteId: 'a1' }, baseSalary: { value: 130000, quoteId: 'a2' }, percent: { value: 18, quoteId: 'a4' },
+    start: { value: '2027-03-01', quoteId: 'a1' }, daysAfterStart: { value: [30, 60, 90], quoteId: 'a5' }, email: { subject: 's', body: 'b' },
+  }
+  expect(checkHire(hire, agreement)).toEqual([])
+  expect(checkHire({ ...hire, baseSalary: { value: 260000, quoteId: 'a3' } }, agreement)).toHaveLength(1)
+  expect(checkHire({ ...hire, percent: { value: 20, quoteId: 'a4' } }, agreement)).toHaveLength(1)
+  expect(checkHire({ ...hire, start: { value: '2027-03-02', quoteId: 'a1' } }, agreement)).toHaveLength(1)
+  expect(checkHire({ ...hire, start: { value: 'soon', quoteId: 'a1' } }, agreement)).toHaveLength(1)
+  expect(checkHire({ ...hire, email: { subject: 's', body: 'You owe $7,800' } }, agreement)).toHaveLength(1)
+  expect(invoiceText(hire)).toContain('Fee: $23,400 in 3 payments\n- $7,800 due March 31, 2027\n- $7,800 due April 30, 2027\n- $7,800 due May 30, 2027')
 })

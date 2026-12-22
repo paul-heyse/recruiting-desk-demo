@@ -86,10 +86,31 @@ test('the invented world fits the tables, using the server key', async () => {
   await db.exec('reset role')
 })
 
+test('only the exact amount from the right payer pays an installment, and the worker cannot mark one paid', async () => {
+  const deposit = async (...args: [string, string, number]) => (await db.query<{ a: string }>('select record_deposit($1, $2, $3) a', args)).rows[0]!.a
+  const place = (cents: number) => db.query('select record_placement($1, $2, $3, $4, $5)', ['h', 'maya-test', 'Quillmark', cents, JSON.stringify([
+    { number: 1, amount_cents: 780000, due: '2027-03-31' }, { number: 2, amount_cents: 780050, due: '2027-04-30' }])])
+  await db.exec('set role service_role')
+  await expect(place(1)).rejects.toThrow('do not add up')
+  await place(1560050)
+  await place(1560050)
+  expect(await deposit('d1', 'Quillmark', 708000)).toContain('Expected $7,800, received $7,080.')
+  expect(await deposit('d2', 'Pinecourt', 780000)).toContain('Nobody called Pinecourt')
+  expect(await deposit('d3', 'quillmark', 780000)).toContain('Installment 1 is paid')
+  expect(await deposit('d3', 'Quillmark', 780000)).toContain('Installment 1 is paid')
+  expect(await deposit('d4', 'Quillmark', 780000)).toContain('Expected $7,800.50')
+  await expect(db.query(`update installments set deposit_id = 'd4'`)).rejects.toThrow('permission denied')
+  await db.exec('reset role')
+  const { rows } = await db.query('select number, deposit_id from installments order by number')
+  expect(rows).toEqual([{ number: 1, deposit_id: 'd3' }, { number: 2, deposit_id: null }])
+  const { rows: open } = await db.query<{ title: string }>(`select title from tasks where status = 'open' order by title`)
+  expect(open.map((t) => t.title)).toEqual(['Collect installment 2 from Quillmark, $7,800.50', 'Look into $7,080 from Quillmark', 'Look into $7,800 from Pinecourt', 'Look into $7,800 from Quillmark'])
+})
+
 test('a reset clears the work and keeps the invented world', async () => {
   await db.exec('set role service_role')
   await db.query('select reset_demo()')
   await db.exec('reset role')
   const { rows } = await db.query<Record<string, number>>('select (select count(*)::int from messages) m, (select count(*)::int from profiles) p, (select count(*)::int from openings) o, (select count(*)::int from quotes) q')
-  expect(rows[0]).toEqual({ m: 0, p: 300, o: 40, q: 18 })
+  expect(rows[0]).toEqual({ m: 0, p: 300, o: 40, q: 24 })
 })
