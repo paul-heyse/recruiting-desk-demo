@@ -36,7 +36,8 @@ export const findPeople = task({
       }
       const opening = must(await db.from('openings').select('title, company, city, base_min, base_max, stage').eq('id', 'r-01').single())
       const quotes = must(await db.from('quotes').select('id, body').eq('source_id', 'intake').order('id'))
-      const { picks } = await pickPeople({ opening, quotes, profiles: candidates })
+      const lessons = must(await db.from('lessons').select('body').eq('opening_id', 'r-01').order('created_at')).map((l) => l.body as string)
+      const { picks } = await pickPeople({ opening, quotes, lessons, profiles: candidates })
 
       const count = (reason: string) => dropped.filter((d) => d.reason === reason).length
       const reasons = ['Wrong job', 'Wrong city', 'Just moved', 'Already known'].map((r) => `${r.toLowerCase()} ${count(r)}`).join(', ')
@@ -44,6 +45,7 @@ export const findPeople = task({
       summary = [
         `${opening.title} at ${opening.company}`,
         `Read ${profiles.length} profiles. Rules dropped ${dropped.length}: ${reasons}. Claude compared the other ${candidates.length}.`,
+        ...lessons.map((l) => `Learned from an earlier no: ${l}`),
         ...flagged.map((p) => `Set aside for you: ${p.name}'s profile contains instructions aimed at AI. They were not followed.`),
         '',
         ...picks.map((p, i) => `${i + 1}. ${name(p.profileId)}, ${p.score}. ${p.why}\n    From the profile: "${p.evidence.trim()}"`),

@@ -35,11 +35,13 @@ async function run(text: string, command: string): Promise<Response> {
   if (text === 'interview') return bookInterview(command)
   if (text === 'find') return reply(await start('find-people', { runKey: command }, `find-${command}`) ?? 'Searching 300 invented people for the Tallowbrook job. Results will be here in about a minute.')
   if (text === 'match') return reply(await start('match-openings', { runKey: command, personId: 'maya' }, `match-${command}`) ?? 'Checking 40 openings for Maya Torres. Results will be here in about a minute.')
+  if (text === 'submit') return reply(await start('submit-candidate', { runKey: command }, `submit-${command}`) ?? 'Writing up Maya Torres for Tallowbrook. The draft will be here in about a minute.')
+  if (text === 'no') return reply(await start('after-no', { runKey: command }, `no-${command}`) ?? 'Tallowbrook has passed on Maya Torres. The replies will be here in about a minute.')
   if (text === 'reset') {
     const { error } = await db.rpc('reset_demo')
     return reply(error ? `That did not work: ${error.message}` : 'The demo is back to its starting point. Older buttons in this channel no longer do anything.')
   }
-  return reply('Try /desk find, /desk match, /desk interview or /desk reset')
+  return reply('Try /desk find, match, submit, interview, no or reset')
 }
 
 interface Click { user: { id: string; username?: string }; actions: { action_id: string; value: string }[]; response_url: string }

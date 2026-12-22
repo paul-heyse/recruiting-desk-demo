@@ -91,5 +91,5 @@ test('a reset clears the work and keeps the invented world', async () => {
   await db.query('select reset_demo()')
   await db.exec('reset role')
   const { rows } = await db.query<Record<string, number>>('select (select count(*)::int from messages) m, (select count(*)::int from profiles) p, (select count(*)::int from openings) o, (select count(*)::int from quotes) q')
-  expect(rows[0]).toEqual({ m: 0, p: 300, o: 40, q: 14 })
+  expect(rows[0]).toEqual({ m: 0, p: 300, o: 40, q: 18 })
 })

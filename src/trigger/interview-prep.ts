@@ -26,7 +26,7 @@ export const interviewPrep = task({
         .select('starts_at, place, person:people!person_id(id, name), interviewer:people!interviewer_id(name), role:roles(title, company:companies(name))')
         .eq('id', interviewId).single()) as unknown as Row
       const when = new Date(interview.starts_at).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short', timeZone: 'America/New_York' })
-      const quotes: Quote[] = must(await db.from('quotes').select('id, at, who, body').eq('who', interview.interviewer.name).order('id'))
+      const quotes: Quote[] = must(await db.from('quotes').select('id, at, who, body').eq('who', interview.interviewer.name).eq('source_id', 'intake').order('id'))
       const { guide, model } = await writeGuide({
         candidate: interview.person.name, interviewer: interview.interviewer.name,
         role: interview.role.title, company: interview.role.company.name, when, place: interview.place, quotes,

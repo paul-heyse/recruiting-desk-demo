@@ -5,6 +5,8 @@ import { checkGuide, emailText, type Guide } from '../src/live/prep'
 import { checkMatches } from '../src/live/match'
 import { checkPicks, type Pick } from '../src/live/find'
 import { pool } from '../src/world/profiles'
+import { checkAfterNo } from '../src/live/after-no'
+import { checkSubmission, wrongFigures, type Submission } from '../src/live/submit'
 import { approvalBlocks } from '../src/live/slack'
 
 const guide: Guide = { cares: [{ point: 'Finding deals', quoteId: 'i2' }], questions: ['Why?'], ask: ['What next?'], emailSubject: 'Wednesday', emailBody: 'Hi Maya' }
@@ -58,4 +60,23 @@ test('matching covers every opening that passed and cites a real quote', () => {
   expect(checkMatches([note], ['r-01', 'r-02'], ['c1'])).toHaveLength(1)
   expect(checkMatches([{ ...note, quoteId: 'c99' }], ['r-01'], ['c1'])).toHaveLength(1)
   expect(checkMatches([{ ...note, openingId: 'r-07' }], ['r-01'], ['c1'])).toHaveLength(2)
+})
+
+test('a submission cannot use a held-back quote or change a figure', () => {
+  const quotes = [{ id: 'c2', at: '03:40', who: 'Maya', body: 'I closed 31 new dental groups and finished at 118 percent.' }]
+  const s: Submission = { subject: 's', opening: 'Hi', claims: [{ text: 'Closed 31 groups, at 118% of quota', quoteId: 'c2' }], doubt: { text: 'x', quoteId: 'c2' }, clips: [{ quoteId: 'c2', shows: 'x' }] }
+  expect([...checkSubmission(s, ['c2']), ...wrongFigures(s.claims, quotes)]).toEqual([])
+  expect(checkSubmission({ ...s, doubt: { text: 'x', quoteId: 'c5' } }, ['c2'])).toHaveLength(1)
+  expect(wrongFigures([{ text: 'Closed 41 groups', quoteId: 'c2' }], quotes)).toEqual(['41 is not in quote c2'])
+})
+
+test('a lesson comes from what the client wrote, and personal remarks stay out of the candidate email', () => {
+  const mail = { subject: 's', body: 'b' }
+  const reply = [{ id: 'n2', body: 'She was a bit intense.' }]
+  const answer = { lesson: { text: 'x', quoteId: 'n2' }, held: [{ phrase: 'a bit intense', why: 'x' }], toCandidate: mail, toClient: mail }
+  expect(checkAfterNo(answer, reply)).toEqual([])
+  expect(checkAfterNo({ ...answer, lesson: { text: 'x', quoteId: 'n9' } }, reply)).toHaveLength(1)
+  expect(checkAfterNo({ ...answer, toClient: { subject: '', body: 'b' } }, reply)).toHaveLength(1)
+  expect(checkAfterNo({ ...answer, toCandidate: { subject: 's', body: 'They found you a bit intense.' } }, reply)).toHaveLength(1)
+  expect(checkAfterNo({ ...answer, held: [{ phrase: 'rude', why: 'x' }] }, reply)).toHaveLength(1)
 })

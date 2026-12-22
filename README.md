@@ -22,14 +22,16 @@ Open the address it prints. The walkthrough follows one candidate, Maya Torres, 
 
 ## The live version
 
-Three workflows run on real services. You start each one in Slack:
+Five workflows run on real services. You start each one in Slack:
 
 - `/desk find` reads 300 invented profiles for one job. Plain rules drop most of them, Claude ranks the rest and writes five first messages, and one button approves the batch.
 - `/desk match` checks 40 openings against what a candidate said on a call. Claude explains the ones that fit and writes the candidate an email.
+- `/desk submit` presents a candidate to a client. Every claim cites the recorded call, figures are checked against it, and what the candidate said in confidence is held back.
 - `/desk interview` books an invented interview. Claude writes a prep guide in which every point names a real quote from a recorded call.
+- `/desk no` handles a client's no. Claude drafts honest replies to the candidate and the client, and the next `/desk find` uses what the desk learned.
 - `/desk reset` clears the results so the demo can be shown again.
 
-All three end the same way. The full text appears in Slack with two buttons. After a yes, the database checks that the approval matches the exact text, and hands each message to one sender, once.
+All five end the same way. The full text appears in Slack with two buttons. After a yes, the database checks that the approval matches the exact text, and hands each message to one sender, once.
 
 Everyone is invented, so the jobs never write to them. With a mail key, emails go to one demo inbox. Without one, and for messages on the pretend recruiter site, the job records a simulated delivery.
 
