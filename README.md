@@ -22,7 +22,7 @@ Open the address it prints. The walkthrough follows one candidate, Maya Torres, 
 
 ## The live version
 
-One workflow, interview prep, is being moved to real services. It runs live up to the approval in Slack.
+One workflow, interview prep, is being moved to real services. It has run from start to finish, with a simulated delivery at the end.
 
 1. `/desk interview` in Slack books an invented interview, as a calendar event would.
 2. A Trigger.dev job gives Claude the interview and the recorded quotes. Claude writes the guide, and every point must name a real quote.
