@@ -37,6 +37,14 @@ Candidates are invented, so the job never writes to them. With a mail key it sen
 - `slack-manifest.json`: the Slack app
 - `.env.example`: which key goes where
 
+To run your own copy:
+
+1. Create a Supabase project, apply the two files in `supabase/migrations`, and deploy the `slack` function with JWT checking off. The function checks Slack's signature itself.
+2. Put your project's address in `slack-manifest.json` and create a Slack app from it.
+3. Put your Trigger.dev project reference in `trigger.config.ts`. Connect the repository in Trigger.dev, with `main` as the production branch.
+4. Add the keys named in `.env.example` to the two dashboards.
+5. Push to `main`. When the deployment finishes, type `/desk interview` in Slack.
+
 ## The rules
 
 They live in `src/core` and the tests pin them down.
