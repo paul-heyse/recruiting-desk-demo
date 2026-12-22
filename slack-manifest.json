@@ -1,0 +1,15 @@
+{
+  "display_information": { "name": "Recruiting desk", "description": "Asks before anything is sent", "background_color": "#00463c" },
+  "features": {
+    "bot_user": { "display_name": "Recruiting desk", "always_online": true },
+    "slash_commands": [
+      { "command": "/desk", "url": "https://vdrxfcjjiwklzpduykxs.supabase.co/functions/v1/slack", "description": "Make something happen in the demo", "usage_hint": "interview" }
+    ]
+  },
+  "oauth_config": { "scopes": { "bot": ["chat:write", "chat:write.public", "commands"] } },
+  "settings": {
+    "interactivity": { "is_enabled": true, "request_url": "https://vdrxfcjjiwklzpduykxs.supabase.co/functions/v1/slack" },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false
+  }
+}

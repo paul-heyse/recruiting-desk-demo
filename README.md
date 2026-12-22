@@ -20,7 +20,22 @@ Open the address it prints. The walkthrough follows one candidate, Maya Torres, 
 | Claude's briefs, rankings and drafts | Prepared in advance and labelled that way |
 | Email, calendar, marketplace, bank | Simulated |
 
-The next versions replace the prepared and simulated parts with Supabase, Trigger.dev, the Claude API and Slack.
+## The live version
+
+One workflow, interview prep, is being moved to real services. The code is written and has not yet run from start to finish.
+
+1. `/desk interview` in Slack books an invented interview, as a calendar event would.
+2. A Trigger.dev job gives Claude the interview and the recorded quotes. Claude writes the guide, and every point must name a real quote.
+3. The whole email appears in Slack with two buttons.
+4. After a yes, the database checks that the approval matches the exact text, and hands the message to one sender, once.
+
+Candidates are invented, so the job never writes to them. With a mail key it sends to one demo inbox. Without one it only records a simulated delivery.
+
+- `src/trigger` and `src/live`: the job
+- `supabase/migrations`: the tables and the rules the database enforces
+- `supabase/functions/slack`: the only public door, open to signed Slack requests
+- `slack-manifest.json`: the Slack app
+- `.env.example`: which key goes where
 
 ## The rules
 
