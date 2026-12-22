@@ -52,6 +52,18 @@ To run your own copy:
 4. Add the keys named in `.env.example` to the two dashboards.
 5. Push to `main`. When the deployment finishes, type `/desk find` in Slack.
 
+## Taking it over
+
+1. Transfer or copy this repository.
+2. Use your own Supabase, Trigger.dev, Claude and Slack accounts, and follow the steps above. Nothing in the demo's data is worth moving: the migrations recreate it.
+3. Turn on GitHub Pages for the walkthrough, with GitHub Actions as the source.
+4. Type `/desk find` and approve the batch. If a message is recorded as sent once, everything is connected.
+5. Delete the keys and projects behind the original demo.
+
+Before real people or real clients go in, decide how long to keep personal data, who may read it, and how a candidate is told that calls are recorded. The checks that keep everyone invented (`invented boolean ... check (invented)` in the migrations) are there so that this decision is made on purpose.
+
+Good to know: a free Supabase project pauses after a week without use, and the free Trigger.dev plan limits how often you can deploy.
+
 ## The rules
 
 They live in `src/core` and the tests pin them down.
