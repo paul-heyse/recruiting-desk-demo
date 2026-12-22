@@ -11,26 +11,40 @@ async function call(method: string, body: object): Promise<{ channel: string; ts
 
 const plain = (text: string) => ({ type: 'plain_text', text })
 
+export interface Draft { id: string; fingerprint: string; channel: string; to: string; subject: string; body: string }
+
 /** Slack allows 3,000 characters a block, so long text is split and never cut. */
-export function approvalBlocks(m: { id: string; fingerprint: string; to: string; subject: string; body: string }): object[] {
-  const parts = m.body.match(/[\s\S]{1,2900}/g) ?? []
-  const value = `${m.id}:${m.fingerprint}`
+const text = (body: string) => (body.match(/[\s\S]{1,2900}/g) ?? []).map((part) => ({ type: 'section', text: plain(part) }))
+
+/** One question about one draft or several. The buttons carry the fingerprint of every draft shown. */
+export function approvalBlocks(drafts: Draft[], intro = ''): object[] {
+  const value = drafts.map((d) => `${d.id}:${d.fingerprint}`).join(',')
+  const many = drafts.length > 1
   return [
-    { type: 'header', text: plain(`Email to ${m.to}`) },
-    { type: 'section', text: plain(m.subject) },
-    ...parts.map((text) => ({ type: 'section', text: plain(text) })),
+    ...text(intro),
+    ...drafts.flatMap((d) => [
+      { type: 'header', text: plain(`${d.channel === 'email' ? 'Email' : 'Message'} to ${d.to}`) },
+      { type: 'section', text: plain(d.subject) },
+      ...text(d.body),
+    ]),
     {
       type: 'actions',
       elements: [
-        { type: 'button', style: 'primary', action_id: 'approve', value, text: plain('Approve and send') },
-        { type: 'button', action_id: 'decline', value, text: plain('Do not send') },
+        { type: 'button', style: 'primary', action_id: 'approve', value, text: plain(many ? `Approve and send all ${drafts.length}` : 'Approve and send') },
+        { type: 'button', action_id: 'decline', value, text: plain(many ? 'Send none' : 'Do not send') },
       ],
     },
   ]
 }
 
-export const askInSlack = (m: Parameters<typeof approvalBlocks>[0]) =>
-  call('chat.postMessage', { channel: process.env.SLACK_CHANNEL_ID, text: `Email to ${m.to} needs your approval`, blocks: approvalBlocks(m) })
+export const askInSlack = (drafts: Draft[], intro?: string) =>
+  call('chat.postMessage', {
+    channel: process.env.SLACK_CHANNEL_ID, blocks: approvalBlocks(drafts, intro),
+    text: `${drafts.map((d) => d.to).join(', ')}: waiting for your approval`,
+  })
 
-export const closeInSlack = (at: { channel: string; ts: string }, text: string) =>
-  call('chat.update', { ...at, text, blocks: [{ type: 'section', text: plain(text) }] })
+export const tellSlack = (body: string) =>
+  call('chat.postMessage', { channel: process.env.SLACK_CHANNEL_ID, text: body, blocks: text(body) })
+
+export const closeInSlack = (at: { channel: string; ts: string }, body: string) =>
+  call('chat.update', { channel: at.channel, ts: at.ts, text: body, blocks: text(body) })

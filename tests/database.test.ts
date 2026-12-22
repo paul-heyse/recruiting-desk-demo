@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, beforeEach, expect, test } from 'vitest'
+import { world } from '../src/live/world'
 
 const dir = 'supabase/migrations'
 let db: PGlite
@@ -17,7 +18,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.exec('truncate messages, tasks cascade')
   const { rows } = await db.query<{ id: string; fingerprint: string }>(
-    `insert into messages (dedupe_key, recipient_id, channel, subject, body) values ('k', 'maya-test', 'email', 'Hi', 'Text') returning id, fingerprint`)
+    `insert into messages (dedupe_key, batch, recipient_id, channel, subject, body) values ('k', 'k', 'maya-test', 'email', 'Hi', 'Text') returning id, fingerprint`)
   id = rows[0]!.id
   mark = rows[0]!.fingerprint
 })
@@ -52,7 +53,7 @@ test('only one sender ever gets the message, and sent is final', async () => {
 })
 
 test('a message cannot be created as already sent', async () => {
-  await expect(db.query(`insert into messages (dedupe_key, recipient_id, channel, subject, body, status, proof) values ('z', 'maya-test', 'email', 'a', 'b', 'sent', 'p')`)).rejects.toThrow('starts as a draft')
+  await expect(db.query(`insert into messages (dedupe_key, batch, recipient_id, channel, subject, body, status, proof) values ('z', 'z', 'maya-test', 'email', 'a', 'b', 'sent', 'p')`)).rejects.toThrow('starts as a draft')
 })
 
 test('a task closes only with proof', async () => {
@@ -74,4 +75,21 @@ test('the server key cannot write an approval directly, and browser keys can do 
   await expect(db.query('select * from messages')).rejects.toThrow('permission denied')
   await expect(approve()).rejects.toThrow('permission denied')
   await db.exec('reset role')
+})
+
+test('the invented world fits the tables, using the server key', async () => {
+  await db.exec('set role service_role')
+  for (const [table, rows] of Object.entries(world)) {
+    const columns = Object.keys(rows[0]!).join(', ')
+    await db.query(`insert into ${table} (${columns}) select ${columns} from jsonb_populate_recordset(null::${table}, $1) on conflict do nothing`, [JSON.stringify(rows)])
+  }
+  await db.exec('reset role')
+})
+
+test('a reset clears the work and keeps the invented world', async () => {
+  await db.exec('set role service_role')
+  await db.query('select reset_demo()')
+  await db.exec('reset role')
+  const { rows } = await db.query<Record<string, number>>('select (select count(*)::int from messages) m, (select count(*)::int from profiles) p, (select count(*)::int from openings) o, (select count(*)::int from quotes) q')
+  expect(rows[0]).toEqual({ m: 0, p: 300, o: 40, q: 14 })
 })

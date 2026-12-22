@@ -3,7 +3,7 @@
   "features": {
     "bot_user": { "display_name": "Recruiting desk", "always_online": true },
     "slash_commands": [
-      { "command": "/desk", "url": "https://vdrxfcjjiwklzpduykxs.supabase.co/functions/v1/slack", "description": "Make something happen in the demo", "usage_hint": "interview" }
+      { "command": "/desk", "url": "https://vdrxfcjjiwklzpduykxs.supabase.co/functions/v1/slack", "description": "Make something happen in the demo", "usage_hint": "find, match, interview or reset" }
     ]
   },
   "oauth_config": { "scopes": { "bot": ["chat:write", "chat:write.public", "commands"] } },

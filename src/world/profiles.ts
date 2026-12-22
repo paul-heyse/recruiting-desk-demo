@@ -69,6 +69,9 @@ function assemble(): Profile[] {
 
 export const profiles: Profile[] = assemble()
 
+/** The larger pool the live search reads: 300 people, the same finalists among them. */
+export const pool: Profile[] = [...crowd(292), ...finalists]
+
 export const known: KnownPerson[] = profiles
   .filter((p) => /^p-1\d[05]$/.test(p.id) && p.title.includes('Account Executive'))
   .map((p, i) => ({ profileId: p.id, name: p.name, why: i % 2 ? 'Messaged in November' : 'Declined in October' }))

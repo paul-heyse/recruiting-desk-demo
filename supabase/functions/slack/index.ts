@@ -5,31 +5,49 @@ const env = (name: string) => Deno.env.get(name) ?? ''
 const db = createClient(env('SUPABASE_URL'), JSON.parse(env('SUPABASE_SECRET_KEYS'))['default'], { auth: { persistSession: false } })
 const reply = (text: string) => Response.json({ response_type: 'ephemeral', text })
 
-/** /desk interview: books an invented interview, exactly as a calendar event would. */
-async function bookInterview(eventId: string): Promise<Response> {
-  const start = new Date(Date.now() + 5 * 86_400_000)
-  while ([0, 6].includes(start.getUTCDay())) start.setUTCDate(start.getUTCDate() + 1) // nobody interviews at a weekend
-  start.setUTCHours(16, 0, 0, 0)
-  const { data, error } = await db.from('interviews').upsert({
-    calendar_event_id: eventId, person_id: 'maya', role_id: 'tallowbrook-ae', interviewer_id: 'priya',
-    starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 45 * 60_000).toISOString(), place: 'Tallowbrook, New York office',
-  }, { onConflict: 'calendar_event_id' }).select('id').single()
-  if (error) return reply(`That did not work: ${error.message}`)
-  const started = await fetch('https://api.trigger.dev/api/v1/tasks/interview-prep/trigger', {
+/** Starts a job once for each command. Slack's own id for the command is the key, so a repeat does nothing. */
+async function start(job: string, payload: object, key: string): Promise<string | null> {
+  const started = await fetch(`https://api.trigger.dev/api/v1/tasks/${job}/trigger`, {
     method: 'POST',
     headers: { authorization: `Bearer ${env('TRIGGER_SECRET_KEY')}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ payload: { interviewId: data.id }, options: { idempotencyKey: `interview-${data.id}` } }),
+    body: JSON.stringify({ payload, options: { idempotencyKey: key } }),
   })
-  if (!started.ok) return reply(`The interview is saved, but the job did not start (${started.status}).`)
+  return started.ok ? null : `The job did not start (${started.status}).`
+}
+
+/** Books an invented interview, exactly as a calendar event would. */
+async function bookInterview(command: string): Promise<Response> {
+  const at = new Date(Date.now() + 5 * 86_400_000)
+  while ([0, 6].includes(at.getUTCDay())) at.setUTCDate(at.getUTCDate() + 1) // nobody interviews at a weekend
+  at.setUTCHours(16, 0, 0, 0)
+  const { data, error } = await db.from('interviews').upsert({
+    calendar_event_id: `demo-${command}`, person_id: 'maya', role_id: 'tallowbrook-ae', interviewer_id: 'priya',
+    starts_at: at.toISOString(), ends_at: new Date(at.getTime() + 45 * 60_000).toISOString(), place: 'Tallowbrook, New York office',
+  }, { onConflict: 'calendar_event_id' }).select('id').single()
+  if (error) return reply(`That did not work: ${error.message}`)
+  const problem = await start('interview-prep', { interviewId: data.id }, `interview-${data.id}`)
+  if (problem) return reply(problem)
   await db.from('activity').insert({ actor: 'outside', what: 'An interview was booked for Maya Torres' })
   return reply('Interview booked for Maya Torres. The prep guide will be here in about a minute.')
+}
+
+async function run(text: string, command: string): Promise<Response> {
+  if (text === 'interview') return bookInterview(command)
+  if (text === 'find') return reply(await start('find-people', { runKey: command }, `find-${command}`) ?? 'Searching 300 invented people for the Tallowbrook job. Results will be here in about a minute.')
+  if (text === 'match') return reply(await start('match-openings', { runKey: command, personId: 'maya' }, `match-${command}`) ?? 'Checking 40 openings for Maya Torres. Results will be here in about a minute.')
+  if (text === 'reset') {
+    const { error } = await db.rpc('reset_demo')
+    return reply(error ? `That did not work: ${error.message}` : 'The demo is back to its starting point. Older buttons in this channel no longer do anything.')
+  }
+  return reply('Try /desk find, /desk match, /desk interview or /desk reset')
 }
 
 interface Click { user: { id: string; username?: string }; actions: { action_id: string; value: string }[]; response_url: string }
 
 async function answer(click: Click): Promise<Response> {
   const action = click.actions[0]
-  const [id, fingerprint] = (action?.value ?? '').split(':')
+  const drafts = (action?.value ?? '').split(',').map((d) => d.split(':'))
+  const id = drafts[0]?.[0]
   const tell = (text: string) => fetch(click.response_url, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }),
@@ -37,8 +55,10 @@ async function answer(click: Click): Promise<Response> {
   const approved = action?.action_id === 'approve'
   if (!id || (!approved && action?.action_id !== 'decline')) return new Response()
   if (approved) {
-    const { error } = await db.rpc('approve_message', { p_message: id, p_fingerprint: fingerprint, p_by: click.user.username ?? click.user.id })
-    if (error) { await tell(error.message); return new Response() }
+    for (const [message, fingerprint] of drafts) {
+      const { error } = await db.rpc('approve_message', { p_message: message, p_fingerprint: fingerprint, p_by: click.user.username ?? click.user.id })
+      if (error) { await tell(error.message); return new Response() } // the job is not woken, so nothing goes out
+    }
   }
   const { data } = await db.from('messages').select('resume_url').eq('id', id).single()
   const resumed = data?.resume_url && await fetch(data.resume_url, {
@@ -55,6 +75,5 @@ Deno.serve(async (request) => {
   const form = new URLSearchParams(body)
   const payload = form.get('payload')
   if (payload) return answer(JSON.parse(payload))
-  if (form.get('text')?.trim() === 'interview') return bookInterview(`demo-${form.get('trigger_id')}`)
-  return reply('Try /desk interview')
+  return run(form.get('text')?.trim() ?? '', form.get('trigger_id') ?? '')
 })

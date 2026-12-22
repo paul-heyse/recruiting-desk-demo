@@ -22,14 +22,16 @@ Open the address it prints. The walkthrough follows one candidate, Maya Torres, 
 
 ## The live version
 
-One workflow, interview prep, is being moved to real services. It has run from start to finish, with a simulated delivery at the end.
+Three workflows run on real services. You start each one in Slack:
 
-1. `/desk interview` in Slack books an invented interview, as a calendar event would.
-2. A Trigger.dev job gives Claude the interview and the recorded quotes. Claude writes the guide, and every point must name a real quote.
-3. The whole email appears in Slack with two buttons.
-4. After a yes, the database checks that the approval matches the exact text, and hands the message to one sender, once.
+- `/desk find` reads 300 invented profiles for one job. Plain rules drop most of them, Claude ranks the rest and writes five first messages, and one button approves the batch.
+- `/desk match` checks 40 openings against what a candidate said on a call. Claude explains the ones that fit and writes the candidate an email.
+- `/desk interview` books an invented interview. Claude writes a prep guide in which every point names a real quote from a recorded call.
+- `/desk reset` clears the results so the demo can be shown again.
 
-Candidates are invented, so the job never writes to them. With a mail key it sends to one demo inbox. Without one it only records a simulated delivery.
+All three end the same way. The full text appears in Slack with two buttons. After a yes, the database checks that the approval matches the exact text, and hands each message to one sender, once.
+
+Everyone is invented, so the jobs never write to them. With a mail key, emails go to one demo inbox. Without one, and for messages on the pretend recruiter site, the job records a simulated delivery.
 
 - `src/trigger` and `src/live`: the job
 - `supabase/migrations`: the tables and the rules the database enforces
@@ -39,11 +41,11 @@ Candidates are invented, so the job never writes to them. With a mail key it sen
 
 To run your own copy:
 
-1. Create a Supabase project, apply the two files in `supabase/migrations`, and deploy the `slack` function with JWT checking off. The function checks Slack's signature itself.
+1. Create a Supabase project, apply the files in `supabase/migrations` in order, and deploy the `slack` function with JWT checking off. The function checks Slack's signature itself.
 2. Put your project's address in `slack-manifest.json` and create a Slack app from it.
 3. Put your Trigger.dev project reference in `trigger.config.ts`. Connect the repository in Trigger.dev, with `main` as the production branch.
 4. Add the keys named in `.env.example` to the two dashboards.
-5. Push to `main`. When the deployment finishes, type `/desk interview` in Slack.
+5. Push to `main`. When the deployment finishes, type `/desk find` in Slack.
 
 ## The rules
 

@@ -1,8 +1,5 @@
-import Anthropic from '@anthropic-ai/sdk'
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
-
-export const model = 'claude-opus-5-6'
+import { askClaude, refuseIf } from './claude'
 
 export interface Quote { id: string; at: string; who: string; body: string }
 
@@ -47,28 +44,16 @@ export function checkGuide(guide: Guide, quotes: Quote[]): string[] {
   return problems
 }
 
-export async function writeGuide(input: PrepInput, client = new Anthropic()): Promise<{ guide: Guide; model: string }> {
-  const response = await client.beta.messages.parse({
-    model,
-    max_tokens: 16000,
-    // If a safety check declines the request, the API retries it on another Claude model.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system,
-    messages: [{ role: 'user', content: JSON.stringify(input, null, 1) }],
-    output_config: { effort: 'medium', format: betaZodOutputFormat(Guide) },
-  })
-  if (response.stop_reason !== 'end_turn' || !response.parsed_output) {
-    throw new Error(`Claude returned nothing usable: ${response.stop_reason}`)
-  }
-  const problems = checkGuide(response.parsed_output, input.quotes)
-  if (problems.length) throw new Error(`The guide failed its checks: ${problems.join('. ')}`)
-  return { guide: response.parsed_output, model: response.model }
+export async function writeGuide(input: PrepInput): Promise<{ guide: Guide; model: string }> {
+  const { output, model } = await askClaude(system, input, Guide)
+  refuseIf(checkGuide(output, input.quotes))
+  return { guide: output, model }
 }
+
+export const list = (title: string, items: string[]) => `${title}\n${items.map((i) => `- ${i}`).join('\n')}`
 
 /** The whole email, so the person approves exactly what the candidate will read. */
 export function emailText(guide: Guide): string {
-  const list = (title: string, items: string[]) => `${title}\n${items.map((i) => `- ${i}`).join('\n')}`
   return [
     guide.emailBody.trim(),
     list('What they care about', guide.cares.map((c) => c.point)),
