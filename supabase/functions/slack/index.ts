@@ -8,6 +8,7 @@ const reply = (text: string) => Response.json({ response_type: 'ephemeral', text
 /** /desk interview: books an invented interview, exactly as a calendar event would. */
 async function bookInterview(eventId: string): Promise<Response> {
   const start = new Date(Date.now() + 5 * 86_400_000)
+  while ([0, 6].includes(start.getUTCDay())) start.setUTCDate(start.getUTCDate() + 1) // nobody interviews at a weekend
   start.setUTCHours(16, 0, 0, 0)
   const { data, error } = await db.from('interviews').upsert({
     calendar_event_id: eventId, person_id: 'maya', role_id: 'tallowbrook-ae', interviewer_id: 'priya',
